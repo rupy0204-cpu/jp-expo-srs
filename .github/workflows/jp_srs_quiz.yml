@@ -13,17 +13,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Send daily quiz
+      - name: Sync button grades and send daily quiz
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: python srs_quiz_bot.py send 5 2
+        run: |
+          python srs_quiz_bot.py sync
+          python srs_quiz_bot.py send 5 2
       - name: Persist card state and offset
-              - name: Persist card state and offset
         run: |
           set -e
           git config user.name "github-actions[bot]"
@@ -41,7 +44,6 @@ jobs:
           fi
 
           git commit -m "chore: sync grades and update srs state"
-          git fetch origin HEAD
-          git rebase origin/HEAD || (git rebase --abort && exit 1)
-          git push origin HEAD:${{ github.ref_name }}
-
+          git fetch origin "${{ github.ref_name }}"
+          git rebase "origin/${{ github.ref_name }}"
+          git push origin "HEAD:${{ github.ref_name }}"
