@@ -388,19 +388,25 @@ def cmd_sync() -> None:
         if len(parts) == 3 and parts[0] == "g":
             _, cid_str, verdict = parts
             if cid_str not in state:
-                tg_api(
-                    "answerCallbackQuery",
-                    {"callback_query_id": cb_id, "text": "대상 카드 없음"},
-                )
+                try:
+                    tg_api(
+                        "answerCallbackQuery",
+                        {"callback_query_id": cb_id, "text": "대상 카드 없음"},
+                    )
+                except Exception as exc:
+                    print(f"[WARN] answerCallbackQuery 실패 (#{cid_str}): {exc}")
                 continue
 
             pending_grades[cid_str] = (verdict, cq)
             mark = "⭕ 맞음" if verdict in ("o", "ok", "1", "pass") else "❌ 다시"
             note = " (due 유지)" if cid_str in fallback_ids else ""
-            tg_api(
-                "answerCallbackQuery",
-                {"callback_query_id": cb_id, "text": f"#{cid_str} {mark} 기록 예정{note}"},
-            )
+            try:
+                tg_api(
+                    "answerCallbackQuery",
+                    {"callback_query_id": cb_id, "text": f"#{cid_str} {mark} 기록 예정{note}"},
+                )
+            except Exception as exc:
+                print(f"[WARN] answerCallbackQuery 실패 (#{cid_str}): {exc}")
 
     logs = []
     consumed_fallback = set()
@@ -418,15 +424,18 @@ def cmd_sync() -> None:
             old_text = msg_obj.get("text", "")
             base_text = old_text.split("\n\n채점됨:")[0]
             due_note = " · due_date 유지" if keep_due else ""
-            tg_api(
-                "editMessageText",
-                {
-                    "chat_id": msg_obj["chat"]["id"],
-                    "message_id": msg_obj["message_id"],
-                    "text": f"{base_text}\n\n<b>채점됨: {mark}{due_note}</b>",
-                    "parse_mode": "HTML",
-                },
-            )
+            try:
+                tg_api(
+                    "editMessageText",
+                    {
+                        "chat_id": msg_obj["chat"]["id"],
+                        "message_id": msg_obj["message_id"],
+                        "text": f"{base_text}\n\n<b>채점됨: {mark}{due_note}</b>",
+                        "parse_mode": "HTML",
+                    },
+                )
+            except Exception as exc:
+                print(f"[WARN] editMessageText 실패 (#{cid_str}): {exc}")
 
     if consumed_fallback:
         fallback_ids -= consumed_fallback
