@@ -279,11 +279,9 @@ def apply_grade(
     st["reps"] += 1
     is_correct = verdict in ("o", "ok", "1", "pass")
 
-    if preserve_due_date:
-        if not is_correct:
-            st["lapses"] += 1
-            return f"❌ #{cid_str} → 보충 오답 (lapses={st['lapses']}, due_date 유지: {st['due_date']})"
-        return f"⭕ #{cid_str} → 보충 정답 (due_date 유지: {st['due_date']})"
+    if preserve_due_date and not is_correct:
+        st["lapses"] += 1
+        return f"❌ #{cid_str} → 보충 오답 (lapses={st['lapses']}, due_date 유지: {st['due_date']})"
 
     if is_correct:
         st["stage"] = min(st["stage"] + 1, len(INTERVALS) - 1)
@@ -296,7 +294,8 @@ def apply_grade(
         mark = "❌"
 
     st["due_date"] = (today.date() + timedelta(days=days)).isoformat()
-    return f"{mark} #{cid_str} → {st['due_date']} (+{days}일)"
+    suffix = " (보충 정답)" if preserve_due_date else ""
+    return f"{mark} #{cid_str} → {st['due_date']} (+{days}일){suffix}"
 
 
 def cmd_send(total_limit: int = 5, new_limit: int = 2) -> None:
@@ -399,7 +398,7 @@ def cmd_sync() -> None:
 
             pending_grades[cid_str] = (verdict, cq)
             mark = "⭕ 맞음" if verdict in ("o", "ok", "1", "pass") else "❌ 다시"
-            note = " (due 유지)" if cid_str in fallback_ids else ""
+            note = " (보충 오답 시 due 유지)" if cid_str in fallback_ids else ""
             try:
                 tg_api(
                     "answerCallbackQuery",
@@ -423,7 +422,7 @@ def cmd_sync() -> None:
             mark = "⭕ 맞음" if verdict in ("o", "ok", "1", "pass") else "❌ 다시"
             old_text = msg_obj.get("text", "")
             base_text = old_text.split("\n\n채점됨:")[0]
-            due_note = " · due_date 유지" if keep_due else ""
+            due_note = " · 보충 오답 시 due 유지" if keep_due else ""
             try:
                 tg_api(
                     "editMessageText",
